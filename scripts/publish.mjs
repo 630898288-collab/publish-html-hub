@@ -110,6 +110,9 @@ const FIELD_MAP = {
   'skill-repo-url': 'skill_repo_url',
   'skill-requires-env': 'skill_requires_env',
   'skill-install-note': 'skill_install_note',
+  // 密码访问：开关由服务端随机生成密码，明文只在本次响应里返回
+  'password-protect': 'password_protect',
+  password: 'password',
 };
 
 /** 两个头都发：网关可能占用 authorization，自定义头优先，authorization 兜底 */
@@ -154,9 +157,9 @@ if (opts.meta) {
 for (const cli of Object.keys(FIELD_MAP)) {
   const v = opts[cli];
   if (v === undefined) continue;
-  // 参数解析把「没带值的开关」记成字符串 'true'。但 --skill-requires-env true
-  // 的字面值也是 'true'，不能一律跳过，否则这条字段永远发不出去。
-  if (v === 'true' && cli !== 'skill-requires-env') continue;
+  // 参数解析把「没带值的开关」记成字符串 'true'。但 --skill-requires-env true、
+  // --password-protect 的字面值也是 'true'，不能一律跳过，否则开关永远发不出去。
+  if (v === 'true' && cli !== 'skill-requires-env' && cli !== 'password-protect') continue;
   values[cli] = v;
 }
 
@@ -491,6 +494,11 @@ if (opts['dry-run'] === 'true') {
         }
       : null,
     preview: PREVIEW[kind],
+    passwordProtect: values['password-protect'] ?? null,
+    passwordProvided: Boolean(values.password),
+    passwordNote: values['password-protect'] || values.password
+      ? '开启后由服务端生成/校验密码，访问密码在发布成功的响应里一次性返回，务必转达给用户'
+      : '未开启密码访问；覆盖升级时原有密码保持不变',
     blocked: false,
     update: updateState,
   }, null, 2));
@@ -580,11 +588,27 @@ async function handle(res, publishKind) {
         // available=true 时 Agent 必须先问用户再更新；见 SKILL.md 第零步
         update: updateState,
         hidden: data.hidden ?? false,
+        // 明文只此一次：Agent 必须把密码原样转达给用户，并提醒保存
+        accessPassword: data.accessPassword ?? null,
+        passwordProtected: data.passwordProtected ?? false,
+        passwordGenerated: data.passwordGenerated ?? false,
+        passwordKept: data.passwordKept ?? false,
       },
       null,
       2,
     ),
   );
+  if (data.accessPassword) {
+    console.error(
+      `\n【访问密码】本次生成的密码是 ${data.accessPassword}\n` +
+        '请立即把密码原样告诉用户并提醒保存：服务端只存哈希，关掉这次就再也查不到；' +
+        '详情页、新窗口直链和下载都需要输入它。忘记时只能由管理员在后台重置。',
+    );
+  }
+  if (data.passwordKept && data.passwordProtected) {
+    // 覆盖升级沿用旧密码是正常行为，但不要让 Agent 误以为「没设上」
+    console.error('\n【访问密码】这条成果此前已设密码，本次覆盖升级保持原密码不变；无需重新通知同事。');
+  }
   if (data.hidden) {
     console.error(
       '\n注意：这条成果当前被管理员隐藏，前台不显示。新版本已入库，但需要管理员在后台「取消隐藏」后同事才能看到。',

@@ -116,3 +116,18 @@ node ~/.workbuddy/skills/publish-html-hub/scripts/publish.mjs --link https://exa
 模板见 `example-conversation.json`，完整规则见 SKILL.md「形态 5」。**Skill 不读取聊天记录** —— 由装有它的 Agent 依据自身上下文，按固定 6 区块（为什么聊 / 思维链导图 / 碰撞火花 / 聊出了什么 / 可带走 / 原始摘录）总结成 JSON，再用 `--conversation` 上传。
 
 服务端校验必填字段（一句话结论、要解决的问题、脉络节点 ≥2、关键结论 ≥1）并重写成标准形状，缺字段拒收；因此每个人在详情页看到的区块顺序完全一致。前台有独立的「精选对话」分区，导图节点可点击查看每一轮「人的质疑 → AI 回应 → 转向结果」。默认不上传对话全文，原话摘录需人工勾选并脱敏。
+
+## 密码访问（可选）
+
+用户说「这份要加密码」时，命令加 `--password-protect`（不带值），或在 meta.json 里写 `"password_protect": true`。所有形态都支持。
+
+```bash
+node ~/.workbuddy/skills/publish-html-hub/scripts/publish.mjs \
+  --link https://example.com/app --meta meta.json --password-protect
+```
+
+密码由服务端随机生成（8 位，去掉易混淆字符），**只在发布成功的响应 `accessPassword` 里出现一次**，库里仅存 scrypt 哈希。Agent 必须把密码原样转达给用户并提醒保存。详情页、新窗口打开、转发的 `/raw` / `/go` / `/dl` 直链与 Skill 下载全部要求输密码；解锁状态用签名 Cookie 保留 7 天。
+
+用户自己指定密码时用 `--password <明文>`（4-64 位）。覆盖升级不带任何密码参数即保留原密码；已有密码时再次加开关不会静默换新密码（返回 `passwordKept: true`）。忘记密码只能由管理员在后台「重置密码」，旧密码与已解锁浏览器立即失效。
+
+完整规则见 SKILL.md「可选：给成果加访问密码」。
