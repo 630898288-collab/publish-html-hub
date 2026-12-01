@@ -268,6 +268,10 @@ const conversationPath = opts.conversation && opts.conversation !== 'true' ? Str
 let conversationData = null;
 // 「这是 Skill」的判定：目录里有 SKILL.md、文件是 .zip、或调用方显式 --type skill / --skill
 const explicitSkill = String(values.type ?? '').trim() === 'skill' || Boolean(opts.skill);
+// 「干货」的判定：用户说「把这个发布成干货」时用 --tip，或显式 --type tip。
+// 干货和 --link 走同一条登记链路，只是资料类型不同，详情页同样内嵌打开。
+const explicitTip = String(values.type ?? '').trim() === 'tip' || Boolean(opts.tip);
+if (explicitTip) values.type = 'tip';
 const isUpdate = opts['allow-partial'] === 'true' || opts['refresh-meta'] === 'true';
 
 if (linkUrl && (file || skillArg || conversationPath)) {
@@ -331,7 +335,7 @@ if (conversationPath) {
     console.error('  3. 平台已经部署上线 → 换成公网地址再用 --link 登记。');
     process.exit(3);
   }
-  kind = explicitSkill ? 'skill-link' : 'link';
+  kind = explicitSkill ? 'skill-link' : explicitTip ? 'tip' : 'link';
   if (kind === 'skill-link') {
     values.type = 'skill';
     if (!values['skill-dir']) {
@@ -410,6 +414,11 @@ const PREVIEW = {
     browserViewable: true,
     mode: 'external',
     hint: '成果台会尝试框架式内嵌预览；对方站点若用 X-Frame-Options/CSP 拒绝，会给出原因与「新窗口打开」。飞书/需登录文档要设为「互联网上获得链接的人可阅读」，否则可能白屏。',
+  },
+  tip: {
+    browserViewable: true,
+    mode: 'external',
+    hint: '已按「干货」发布：详情页内嵌打开原文（公众号文章一般可直接嵌），同事在类型筛选里点「干货」就能找到。对方站点若禁止内嵌，会给出原因与「新窗口打开」。',
   },
   html: { browserViewable: true, mode: 'iframe', hint: '详情页以 iframe 直接内嵌打开，可立即查看。' },
   pdf: { browserViewable: true, mode: 'embed', hint: '浏览器内置 PDF 阅读器，详情页可直接翻页查看。' },
